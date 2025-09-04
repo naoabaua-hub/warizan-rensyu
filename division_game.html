@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>割り算チャレンジ</title>
+  <style>
+    body {
+      font-family: 'Yu Gothic', sans-serif;
+      display: flex;
+      margin: 0;
+      background-color: #f0f0f0;
+    }
+    #history-panel {
+      width: 35%;
+      height: 100vh;
+      overflow-y: auto;
+      background: #fff;
+      padding: 15px;
+      box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+    }
+    #game-panel {
+      flex: 1;
+      padding: 20px;
+    }
+    h1 {
+      color: #00695c;
+    }
+    input[type=number] {
+      font-size: 24px;
+      padding: 8px;
+      width: 150px;
+    }
+    button, select {
+      font-size: 18px;
+      padding: 8px 16px;
+      margin: 5px;
+    }
+    #problem {
+      font-size: 36px;
+      margin: 20px;
+      color: #004d40;
+    }
+    #message {
+      font-size: 20px;
+      height: 30px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+    }
+    th, td {
+      border: 1px solid #aaa;
+      padding: 6px;
+      text-align: center;
+    }
+    .correct {
+      background: #c8e6c9;
+    }
+    .wrong {
+      background: #ffcdd2;
+    }
+  </style>
+</head>
+<body>
+
+<div id="history-panel">
+  <h2>履歴</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>問題</th>
+        <th>答え</th>
+        <th>時間(s)</th>
+      </tr>
+    </thead>
+    <tbody id="history-body"></tbody>
+  </table>
+</div>
+
+<div id="game-panel">
+  <h1>割り算チャレンジゲーム</h1>
+
+  <label>モード:
+    <select id="mode">
+      <option value="1">1桁 ÷ 1桁</option>
+      <option value="2">2桁 ÷ 1桁</option>
+      <option value="mixed">2桁または3桁 ÷ 1桁</option>
+    </select>
+  </label>
+
+  <label>時間:
+    <select id="timeLimit">
+      <option value="30">30秒</option>
+      <option value="60">60秒</option>
+    </select>
+  </label>
+
+  <button onclick="startGame()">スタート</button>
+  <button onclick="stopGame()">やめる</button>
+
+  <div id="timer"></div>
+  <div id="score"></div>
+  <div id="problem"></div>
+  <input type="number" id="answer" disabled placeholder="答えを入力" />
+  <button onclick="submitAnswer()" id="submitBtn" disabled>答える</button>
+  <div id="message"></div>
+  <div id="result"></div>
+</div>
+
+<script>
+  let correctCount = 0;
+  let timeLeft = 30;
+  let timerId = null;
+  let currentAnswer = null;
+  let selectedMode = "1";
+  let questionStartTime = null;
+  let problemCounter = 0;
+  let currentProblem = '';
+  let wrongAttempts = 0;
+  let historyData = [];
+
+  function generateProblem() {
+    selectedMode = document.getElementById('mode').value;
+    let dividend, divisor;
+
+    if (selectedMode === "1") {
+      divisor = Math.floor(Math.random() * 9) + 1;
+      let quotient = Math.floor(Math.random() * 9) + 1;
+      dividend = divisor * quotient;
+    } else if (selectedMode === "2") {
+      divisor = Math.floor(Math.random() * 8) + 2;
+      let quotient = Math.floor(Math.random() * 9) + 1;
+      dividend = divisor * quotient;
+    } else {
+      divisor = Math.floor(Math.random() * 8) + 2;
+      let quotient = Math.floor(Math.random() * 90) + 1;
+      dividend = divisor * quotient;
+    }
+
+    currentAnswer = dividend / divisor;
+    currentProblem = `${dividend} ÷ ${divisor}`;
+    document.getElementById('problem').textContent = currentProblem + " = ?";
+    questionStartTime = Date.now();
+    wrongAttempts = 0;
+    problemCounter++;
+  }
+
+  function updateScore() {
+    document.getElementById('score').textContent = `正解数: ${correctCount}`;
+  }
+
+  function updateTimer() {
+    document.getElementById('timer').textContent = `残り時間: ${timeLeft} 秒`;
+  }
+
+  function countdown() {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) {
+      stopGame("⏰ 時間切れ！");
+    }
+  }
+
+  function startGame() {
+    correctCount = 0;
+    timeLeft = parseInt(document.getElementById('timeLimit').value);
+    selectedMode = document.getElementById('mode').value;
+    problemCounter = 0;
+    historyData = [];
+    document.getElementById('history-body').innerHTML = '';
+    document.getElementById('result').innerHTML = '';
+    document.getElementById('answer').disabled = false;
+    document.getElementById('submitBtn').disabled = false;
+    generateProblem();
+    updateScore();
+    updateTimer();
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(countdown, 1000);
+    document.getElementById('answer').focus();
+  }
+
+  function stopGame(message = "終了しました") {
+    clearInterval(timerId);
+    document.getElementById('timer').textContent = message;
+    document.getElementById('answer').disabled = true;
+    document.getElementById('submitBtn').disabled = true;
+    showResults();
+  }
+
+  function submitAnswer() {
+    const input = document.getElementById('answer');
+    const val = Number(input.value.trim());
+    if (input.value === '') return;
+
+    const elapsed = ((Date.now() - questionStartTime) / 1000).toFixed(1);
+
+    let correctBonus = 1, wrongPenalty = 2;
+    if (selectedMode === "2") {
+      correctBonus = 1;
+      wrongPenalty = 5;
+    } else if (selectedMode === "mixed") {
+      correctBonus = 3;
+      wrongPenalty = 10;
+    }
+
+    if (val === currentAnswer) {
+      document.getElementById('message').textContent = "正解！";
+      document.getElementById('message').style.color = 'green';
+      correctCount++;
+      addHistory(currentProblem, val, elapsed, true);
+      timeLeft = Math.min(timeLeft + correctBonus, 999);
+      generateProblem();
+    } else {
+      wrongAttempts++;
+      document.getElementById('message').textContent = "ちがいます！もう一度";
+      document.getElementById('message').style.color = 'red';
+      addHistory(currentProblem, val, elapsed, false);
+      timeLeft = Math.max(timeLeft - wrongPenalty, 0);
+
+      if (wrongAttempts >= 2) {
+        document.getElementById('message').textContent = `2回間違えたので次へ（正解：${currentAnswer}）`;
+        generateProblem();
+      }
+    }
+
+    updateScore();
+    updateTimer();
+    input.value = '';
+    input.focus();
+    questionStartTime = Date.now();
+  }
+
+  function addHistory(problem, answer, time, isCorrect) {
+    const tbody = document.getElementById('history-body');
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${problemCounter}</td>
+      <td>${problem}</td>
+      <td class="${isCorrect ? 'correct' : 'wrong'}">${answer}</td>
+      <td>${time}</td>
+    `;
+    tbody.appendChild(row);
+
+    const divisor = parseInt(problem.split('÷')[1].trim());
+    historyData.push({ problem, answer, time: parseFloat(time), isCorrect, divisor });
+  }
+
+  function showResults() {
+    if (historyData.length === 0) return;
+
+    const total = historyData.length;
+    const correct = historyData.filter(x => x.isCorrect).length;
+    const avgTime = (
+      historyData.reduce((sum, x) => sum + x.time, 0) / total
+    ).toFixed(2);
+
+    const result = document.getElementById('result');
+    let advice = "";
+    const rate = ((correct / total) * 100).toFixed(1);
+
+    advice += `正答率: ${rate}%<br>`;
+    advice += `平均回答時間: ${avgTime}秒<br>`;
+
+    // わる数ごとの分析
+    const grouped = {};
+    historyData.forEach(entry => {
+      if (!grouped[entry.divisor]) grouped[entry.divisor] = [];
+      grouped[entry.divisor].push(entry);
+    });
+
+    advice += "<br><strong>わる数ごとのアドバイス:</strong><ul>";
+    for (let d in grouped) {
+      const g = grouped[d];
+      const wrongRate = g.filter(x => !x.isCorrect).length / g.length;
+      const gAvgTime = g.reduce((sum, x) => sum + x.time, 0) / g.length;
+      const isSlow = gAvgTime > avgTime * 1.5;
+      const isErrorProne = wrongRate >= 0.3;
+      let msg = "";
+
+      if (isSlow && isErrorProne) msg = "よく間違え、時間もかかっています。";
+      else if (isSlow) msg = "時間が多くかかっています。";
+      else if (isErrorProne) msg = "ミスが多いです。";
+
+      if (msg) {
+        advice += `<li>わる数「${d}」: ${msg}</li>`;
+      }
+    }
+    advice += "</ul>";
+
+    result.innerHTML = advice;
+  }
+
+  // Enterキーで答える
+  document.getElementById('answer').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') submitAnswer();
+  });
+</script>
+
+</body>
+</html>
+
